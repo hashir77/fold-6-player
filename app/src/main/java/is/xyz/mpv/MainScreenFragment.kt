@@ -1,232 +1,252 @@
+
 package `is`.xyz.mpv
 
-import `is`.xyz.filepicker.DocumentPickerFragment
 import `is`.xyz.mpv.preferences.PreferenceActivity
-import `is`.xyz.mpv.databinding.FragmentMainScreenBinding
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
-import android.preference.PreferenceManager
-import android.util.Log
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.core.view.isVisible
+import androidx.core.view.setPadding
+import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.Fragment
 
 class MainScreenFragment : Fragment(R.layout.fragment_main_screen) {
-    private lateinit var binding: FragmentMainScreenBinding
 
+    private lateinit var binding: `is`.xyz.mpv.databinding.FragmentMainScreenBinding
     private lateinit var documentTreeOpener: ActivityResultLauncher<Uri?>
-    private lateinit var filePickerLauncher: ActivityResultLauncher<Intent>
-    private lateinit var playerLauncher: ActivityResultLauncher<Intent>
 
-    private var firstRun = false
-    private var returningFromPlayer = false
+    private var rootUri: Uri? = null
+    private val folderStack = mutableListOf<DocumentFile>()
+    private var searchQuery = ""
 
-    private var prev = ""
-    private var prevData: String? = null
-    private var lastPath = ""
+    private val preferences by lazy {
+        requireContext().getSharedPreferences("fold6_library", 0)
+    }
+
+    private val videoExtensions = setOf(
+        "mp4", "mkv", "avi", "mov", "wmv", "webm",
+        "m4v", "3gp", "ts", "m2ts", "mpg", "mpeg",
+        "flv", "ogv", "vob"
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        firstRun = savedInstanceState == null
 
-        documentTreeOpener = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
-            it?.let { root ->
-                requireContext().contentResolver.takePersistableUriPermission(
-                    root, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                saveChoice("doc", root.toString())
+        documentTreeOpener =
+            registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+                if (uri != null) {
+                    try {
+                        requireContext().contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    } catch (_: Exception) {
+                    }
 
-                val i = Intent(context, FilePickerActivity::class.java)
-                i.putExtra("skip", FilePickerActivity.DOC_PICKER)
-                i.putExtra("root", root.toString())
-                i.putExtra("allow_dir", true)
-                filePickerLauncher.launch(i)
-            }
-        }
-        filePickerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            if (it.resultCode != Activity.RESULT_OK) {
-                return@registerForActivityResult
-            }
-            it.data?.getStringExtra("last_path")?.let { path ->
-                lastPath = path
-            }
-            it.data?.getStringExtra("path")?.let { path ->
-                playFile(path)
-                return@registerForActivityResult
-            }
-            it.data?.getStringArrayExtra("paths")?.let { paths ->
-                // need to convert to playlist at this point
-                if (paths.size == 1) {
-                    playFile(paths[0])
-                } else {
-                    val memoryUri = Utils.makeMemoryPlaylist(paths.asIterable())
-                    playFile(memoryUri)
+                    rootUri = uri
+                    folderStack.clear()
+
+                    preferences.edit()
+                        .putString("general_uri", uri.toString())
+                        .apply()
+
+                    displayLibrary()
                 }
             }
-        }
-        playerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            // we don't care about the result but remember that we've been here
-            returningFromPlayer = true
-            Log.v(TAG, "returned from player ($it)")
-        }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        binding = FragmentMainScreenBinding.bind(view)
+        super.onViewCreated(view, savedInstanceState)
+
+        binding =
+            `is`.xyz.mpv.databinding.FragmentMainScreenBinding.bind(view)
 
         Utils.handleInsetsAsPadding(binding.root)
 
+        binding.docBtn.text = "GENERAL"
         binding.docBtn.setOnClickListener {
-            try {
-                documentTreeOpener.launch(null)
-            } catch (e: ActivityNotFoundException) {
-                // Android TV doesn't come with a document picker and certain versions just throw
-                // instead of handling this gracefully
-                binding.docBtn.isEnabled = false
-            }
+            documentTreeOpener.launch(rootUri)
         }
+
+        binding.filepickerBtn.setOnClickListener {
+            documentTreeOpener.launch(rootUri)
+        }
+
+        binding.settingsBtn.setOnClickListener {
+            startActivity(Intent(requireContext(), PreferenceActivity::class.java))
+        }
+
         binding.urlBtn.setOnClickListener {
-            saveChoice("url")
             val helper = Utils.OpenUrlDialog(requireContext())
-            with (helper) {
+            with(helper) {
                 builder.setPositiveButton(R.string.dialog_ok) { _, _ ->
                     playFile(helper.text)
                 }
-                builder.setNegativeButton(R.string.dialog_cancel) { dialog, _ -> dialog.cancel() }
+                builder.setNegativeButton(R.string.dialog_cancel) { dialog, _ ->
+                    dialog.cancel()
+                }
                 create().show()
             }
         }
-        binding.filepickerBtn.setOnClickListener {
-            saveChoice("file")
-            val i = Intent(context, FilePickerActivity::class.java)
-            i.putExtra("skip", FilePickerActivity.FILE_PICKER)
-            i.putExtra("allow_dir", true)
-            if (lastPath != "")
-                i.putExtra("default_path", lastPath)
-            filePickerLauncher.launch(i)
-        }
-        binding.settingsBtn.setOnClickListener {
-            saveChoice("") // will reset
-            startActivity(Intent(context, PreferenceActivity::class.java))
-        }
 
-        if (BuildConfig.DEBUG) {
-            binding.settingsBtn.setOnLongClickListener { showDebugMenu(); true }
-        }
+        binding.searchInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(
+                s: CharSequence?, start: Int, count: Int, after: Int
+            ) = Unit
 
-        onConfigurationChanged(view.resources.configuration)
-    }
-
-    private fun showDebugMenu() {
-        assert(BuildConfig.DEBUG)
-        val context = requireContext()
-        with (AlertDialog.Builder(context)) {
-            setItems(DEBUG_ACTIVITIES) { dialog, idx ->
-                dialog.dismiss()
-                val intent = Intent(Intent.ACTION_MAIN)
-                intent.setClassName(context, "${context.packageName}.${DEBUG_ACTIVITIES[idx]}")
-                startActivity(intent)
+            override fun onTextChanged(
+                s: CharSequence?, start: Int, before: Int, count: Int
+            ) {
+                searchQuery = s?.toString().orEmpty()
+                displayLibrary()
             }
-            create().show()
-        }
+
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+
+        rootUri = preferences.getString("general_uri", null)?.let(Uri::parse)
+        displayLibrary()
     }
 
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        // phone screens are too small to show the action buttons alongside the logo
-        if (!Utils.isXLargeTablet(requireContext())) {
-            binding.logo.isVisible = newConfig.orientation != Configuration.ORIENTATION_LANDSCAPE
-        }
+    private fun currentFolder(): DocumentFile? {
+        return folderStack.lastOrNull()
+            ?: rootUri?.let {
+                DocumentFile.fromTreeUri(requireContext(), it)
+            }
     }
 
-    override fun onResume() {
-        super.onResume()
-        if (firstRun) {
-            restoreChoice()
-        } else if (returningFromPlayer) {
-            restoreChoice(prev, prevData)
-        }
-        firstRun = false
-        returningFromPlayer = false
-    }
+    private fun displayLibrary() {
+        if (!isAdded || !::binding.isInitialized) return
 
-    private fun saveChoice(type: String, data: String? = null) {
-        if (prev != type)
-            lastPath = ""
-        prev = type
-        prevData = data
+        val container = binding.libraryContainer
+        container.removeAllViews()
 
-        if (!binding.switch1.isChecked)
+        val folder = currentFolder()
+
+        if (folder == null) {
+            binding.itemCount.text = "Select your GENERAL folder"
+            addRow("＋  Select GENERAL folder", "Choose your video library") {
+                documentTreeOpener.launch(null)
+            }
             return
-        binding.switch1.isChecked = false
-        with (PreferenceManager.getDefaultSharedPreferences(requireContext()).edit()) {
-            putString("MainScreenFragment_remember", type)
-            if (data == null)
-                remove("MainScreenFragment_remember_data")
-            else
-                putString("MainScreenFragment_remember_data", data)
-            commit()
         }
-    }
 
-    private fun restoreChoice() {
-        with (PreferenceManager.getDefaultSharedPreferences(requireContext())) {
-            restoreChoice(
-                getString("MainScreenFragment_remember", "") ?: "",
-                getString("MainScreenFragment_remember_data", "")
-            )
-        }
-    }
-
-    private fun restoreChoice(type: String, data: String?) {
-        when (type) {
-            "doc" -> {
-                val uri = Uri.parse(data)
-                // check that we can still access the folder
-                if (!DocumentPickerFragment.isTreeUsable(requireContext(), uri))
-                    return
-
-                saveChoice(type, data)
-
-                val i = Intent(context, FilePickerActivity::class.java)
-                i.putExtra("skip", FilePickerActivity.DOC_PICKER)
-                i.putExtra("root", uri.toString())
-                i.putExtra("allow_dir", true)
-                if (lastPath != "")
-                    i.putExtra("default_path", lastPath)
-                filePickerLauncher.launch(i)
+        if (folderStack.isNotEmpty()) {
+            addRow("←  Back", "Previous folder") {
+                folderStack.removeAt(folderStack.lastIndex)
+                displayLibrary()
             }
-            "url" -> binding.urlBtn.callOnClick()
-            "file" -> binding.filepickerBtn.callOnClick()
         }
+
+        binding.itemCount.text = folder.name ?: "GENERAL"
+
+        val files = try {
+            folder.listFiles().toList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+        val visibleFiles = files
+            .filter { file ->
+                file.isDirectory || file.name
+                    ?.substringAfterLast('.', "")
+                    ?.lowercase() in videoExtensions
+            }
+            .filter { file ->
+                searchQuery.isBlank() ||
+                    (file.name ?: "").contains(searchQuery, ignoreCase = true)
+            }
+            .sortedWith(
+                compareBy<DocumentFile> { !it.isDirectory }
+                    .thenBy { it.name?.lowercase() ?: "" }
+            )
+
+        binding.itemCount.text = "${visibleFiles.size} items"
+
+        if (visibleFiles.isEmpty()) {
+            addRow(
+                if (searchQuery.isNotBlank()) "No matching items" else "Folder is empty",
+                "Videos and folders will appear here"
+            ) {}
+            return
+        }
+
+        visibleFiles.forEach { file ->
+            val isFolder = file.isDirectory
+
+            addRow(
+                (if (isFolder) "▰  " else "▶  ") +
+                    (file.name ?: "Unnamed item"),
+                if (isFolder) "Folder" else "Video"
+            ) {
+                if (isFolder) {
+                    folderStack.add(file)
+                    displayLibrary()
+                } else {
+                    playFile(file.uri.toString())
+                }
+            }
+        }
+    }
+
+    private fun addRow(
+        title: String,
+        subtitle: String,
+        onClick: () -> Unit
+    ) {
+        val context = requireContext()
+
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(16)
+            setBackgroundColor(android.graphics.Color.rgb(21, 25, 35))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+        }
+
+        val titleView = TextView(context).apply {
+            text = title
+            textSize = 14f
+            setTextColor(android.graphics.Color.WHITE)
+        }
+
+        val subtitleView = TextView(context).apply {
+            text = subtitle
+            textSize = 11f
+            setTextColor(android.graphics.Color.rgb(146, 155, 170))
+        }
+
+        row.addView(titleView)
+        row.addView(subtitleView)
+
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            bottomMargin = (5 * resources.displayMetrics.density).toInt()
+        }
+
+        binding.libraryContainer.addView(row, params)
     }
 
     private fun playFile(filepath: String) {
-        val i: Intent
-        if (filepath.startsWith("content://")) {
-            i = Intent(Intent.ACTION_VIEW, Uri.parse(filepath))
+        val intent = if (filepath.startsWith("content://")) {
+            Intent(Intent.ACTION_VIEW, Uri.parse(filepath))
         } else {
-            i = Intent()
-            // if we pass 'filepath' it will go directly to mpv without any processing
-            i.putExtra("filepath", filepath)
+            Intent().putExtra("filepath", filepath)
         }
-        i.setClass(requireContext(), MPVActivity::class.java)
-        playerLauncher.launch(i)
-    }
 
-    companion object {
-        private const val TAG = "mpv"
-
-        // list of debug or testing activities that can be launched
-        private val DEBUG_ACTIVITIES = arrayOf(
-            "IntentTestActivity",
-            "CodecInfoActivity"
-        )
+        intent.setClass(requireContext(), MPVActivity::class.java)
+        startActivity(intent)
     }
 }
