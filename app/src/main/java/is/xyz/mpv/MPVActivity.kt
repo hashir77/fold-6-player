@@ -91,26 +91,26 @@ class MPVActivity : AppCompatActivity(), MPVLib.EventObserver, TouchGesturesObse
 
     private lateinit var binding: PlayerBinding
     private lateinit var gestures: TouchGestures
-private var isFlexMode = false
+    private var isFlexMode = false
 
-private val windowInfoExecutor by lazy {
-    ContextCompat.getMainExecutor(this)
-}
-
-private val windowInfoTrackerCallbackAdapter by lazy {
-    WindowInfoTrackerCallbackAdapter(
-        WindowInfoTracker.getOrCreate(this)
-    )
-}
-
-private val windowLayoutInfoListener = Consumer<WindowLayoutInfo> { layoutInfo ->
-    isFlexMode = layoutInfo.displayFeatures.any { feature ->
-        feature is FoldingFeature &&
-            feature.state == FoldingFeature.State.HALF_OPENED
+    private val windowInfoExecutor by lazy {
+        ContextCompat.getMainExecutor(this)
     }
 
-    Log.d(TAG, "Fold6 Flex Mode: $isFlexMode")
-}
+    private val windowInfoTrackerCallbackAdapter by lazy {
+        WindowInfoTrackerCallbackAdapter(
+            WindowInfoTracker.getOrCreate(this)
+        )
+    }
+
+    private val windowLayoutInfoListener = Consumer<WindowLayoutInfo> { layoutInfo ->
+        isFlexMode = layoutInfo.displayFeatures.any { feature ->
+            feature is FoldingFeature &&
+                feature.state == FoldingFeature.State.HALF_OPENED
+        }
+
+        Log.d(TAG, "Fold6 Flex Mode: $isFlexMode")
+    }
 
     // convenience alias
     private val player get() = binding.player
