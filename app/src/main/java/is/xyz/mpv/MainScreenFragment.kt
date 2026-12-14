@@ -659,7 +659,7 @@ class MainScreenFragment : Fragment(R.layout.fragment_main_screen) {
             Intent().putExtra("filepath", filepath)
         }
 
-        intent.setClass(requireContext(), MPVActivity::class.java)
+        intent.setClassName(requireContext(), "is.xyz.mpv.MPVActivity")
         startActivity(intent)
     }
 }
