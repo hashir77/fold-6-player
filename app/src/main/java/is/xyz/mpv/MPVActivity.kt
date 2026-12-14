@@ -50,6 +50,10 @@ import androidx.core.view.updateLayoutParams
 import androidx.media.AudioAttributesCompat
 import androidx.media.AudioFocusRequestCompat
 import androidx.media.AudioManagerCompat
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowInfoTracker
+import androidx.window.java.layout.WindowInfoTrackerCallbackAdapter
+import java.util.concurrent.Executor
 import java.io.File
 import java.lang.IllegalArgumentException
 import kotlin.math.roundToInt
