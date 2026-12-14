@@ -222,7 +222,7 @@
             android:layout_alignParentTop="true"
             android:layout_alignParentEnd="true"
             android:alpha="0.5"
-            android:background="#bf000000"
+            android:background="@drawable/bg_fold6_glass"
             android:orientation="horizontal">
 
             <ImageButton
