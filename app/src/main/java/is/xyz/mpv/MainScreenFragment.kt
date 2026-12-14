@@ -100,7 +100,7 @@ class MainScreenFragment : Fragment(R.layout.fragment_main_screen) {
         super.onViewCreated(view, savedInstanceState)
 
         binding =
-            is.xyz.mpv.databinding.FragmentMainScreenBinding.bind(view)
+            `is`.xyz.mpv.databinding.FragmentMainScreenBinding.bind(view)
 
         Utils.handleInsetsAsPadding(binding.root)
 
