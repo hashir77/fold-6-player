@@ -1,7 +1,7 @@
 
-package is.xyz.mpv
+package `is`.xyz.mpv
 
-import is.xyz.mpv.preferences.PreferenceActivity
+import `is`.xyz.mpv.preferences.PreferenceActivity
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -27,7 +27,7 @@ import java.util.concurrent.Executors
 
 class MainScreenFragment : Fragment(R.layout.fragment_main_screen) {
 
-    private lateinit var binding: is.xyz.mpv.databinding.FragmentMainScreenBinding
+    private lateinit var binding: `is`.xyz.mpv.databinding.FragmentMainScreenBinding
     private lateinit var documentTreeOpener: ActivityResultLauncher<Uri?>
 
     private var rootUri: Uri? = null
