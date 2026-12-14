@@ -1,20 +1,22 @@
+
+<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="#080A0F"
-    android:paddingHorizontal="14dp">
+    android:paddingHorizontal="12dp">
 
     <TextView
         android:id="@+id/logo"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="FOLD6 PLAYER"
+        android:text="FOLD6 PLAYER  /  LIBRARY"
         android:textColor="#9BB8FF"
-        android:textSize="12sp"
-        android:letterSpacing="0.15"
-        android:paddingTop="18dp"
-        android:paddingBottom="4dp" />
+        android:textSize="11sp"
+        android:letterSpacing="0.13"
+        android:paddingTop="16dp"
+        android:paddingBottom="5dp" />
 
     <TextView
         android:layout_width="match_parent"
@@ -23,18 +25,19 @@
         android:textColor="#FFFFFF"
         android:textSize="25sp"
         android:textStyle="bold"
-        android:paddingBottom="12dp" />
+        android:paddingBottom="10dp" />
 
     <EditText
         android:id="@+id/searchInput"
         android:layout_width="match_parent"
         android:layout_height="44dp"
-        android:hint="Search GENERAL..."
+        android:hint="Search your library..."
         android:singleLine="true"
         android:textColor="#FFFFFF"
         android:textColorHint="#929BAA"
         android:backgroundTint="#9BB8FF"
-        android:paddingHorizontal="12dp" />
+        android:paddingHorizontal="12dp"
+        android:inputType="text" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -45,43 +48,75 @@
         <Button
             android:id="@+id/docBtn"
             android:layout_width="0dp"
-            android:layout_height="42dp"
+            android:layout_height="40dp"
             android:layout_weight="1"
             android:text="GENERAL" />
 
         <Button
             android:id="@+id/filepickerBtn"
             android:layout_width="wrap_content"
-            android:layout_height="42dp"
+            android:layout_height="40dp"
             android:text="Browse" />
 
         <Button
             android:id="@+id/settingsBtn"
             android:layout_width="wrap_content"
-            android:layout_height="42dp"
+            android:layout_height="40dp"
             android:text="Settings" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/itemCount"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Your videos"
-        android:textColor="#929BAA"
-        android:textSize="12sp"
-        android:paddingVertical="7dp" />
+        android:layout_height="42dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/itemCount"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Your videos"
+            android:textColor="#AAB4C5"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/filterBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:minWidth="0dp"
+            android:text="All" />
+
+        <Button
+            android:id="@+id/sortBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:minWidth="0dp"
+            android:text="Sort" />
+
+        <Button
+            android:id="@+id/viewBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:minWidth="0dp"
+            android:text="List" />
+    </LinearLayout>
 
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:fillViewport="true">
+        android:fillViewport="true"
+        android:clipToPadding="false">
 
-        <LinearLayout
+        <GridLayout
             android:id="@+id/libraryContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
+            android:columnCount="2"
+            android:alignmentMode="alignMargins"
+            android:useDefaultMargins="false"
+            android:paddingTop="4dp"
             android:paddingBottom="16dp" />
 
     </ScrollView>
@@ -90,7 +125,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:gravity="center_vertical"
+        android:paddingTop="4dp"
+        android:paddingBottom="6dp">
 
         <Button
             android:id="@+id/urlBtn"
@@ -104,6 +141,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Remember"
+            android:checked="true"
             android:textColor="#929BAA" />
     </LinearLayout>
 
