@@ -1,7 +1,6 @@
 
 package `is`.xyz.mpv
 
-import androidx.documentfile.provider.DocumentFile
 import `is`.xyz.mpv.preferences.PreferenceActivity
 import android.app.Activity
 import android.content.ActivityNotFoundException
