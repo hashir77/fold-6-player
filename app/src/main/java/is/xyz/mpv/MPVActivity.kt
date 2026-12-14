@@ -989,33 +989,55 @@ class MPVActivity : AppCompatActivity(), MPVLib.EventObserver, TouchGesturesObse
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        val isLandscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+    super.onConfigurationChanged(newConfig)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val wm = windowManager.currentWindowMetrics
-            gestures.setMetrics(wm.bounds.width().toFloat(), wm.bounds.height().toFloat())
-        } else @Suppress("DEPRECATION") {
-            val dm = DisplayMetrics()
-            windowManager.defaultDisplay.getRealMetrics(dm)
-            gestures.setMetrics(dm.widthPixels.toFloat(), dm.heightPixels.toFloat())
-        }
+    val isLandscape =
+        newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-        // Adjust control margins
-        binding.controls.updateLayoutParams<MarginLayoutParams> {
-            bottomMargin = if (!controlsAtBottom) {
-                Utils.convertDp(this@MPVActivity, 60f)
-            } else {
-                0
-            }
-            leftMargin = if (!controlsAtBottom) {
-                Utils.convertDp(this@MPVActivity, if (isLandscape) 60f else 24f)
-            } else {
-                0
-            }
-            rightMargin = leftMargin
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val wm = windowManager.currentWindowMetrics
+        gestures.setMetrics(
+            wm.bounds.width().toFloat(),
+            wm.bounds.height().toFloat()
+        )
+    } else @Suppress("DEPRECATION") {
+        val dm = DisplayMetrics()
+        windowManager.defaultDisplay.getRealMetrics(dm)
+        gestures.setMetrics(
+            dm.widthPixels.toFloat(),
+            dm.heightPixels.toFloat()
+        )
+    }
+
+    // Reserve the bottom control area in portrait only.
+    binding.player.updateLayoutParams<MarginLayoutParams> {
+        bottomMargin = if (isLandscape) {
+            0
+        } else {
+            Utils.convertDp(this@MPVActivity, 140f)
         }
     }
+
+    // Preserve existing control positioning.
+    binding.controls.updateLayoutParams<MarginLayoutParams> {
+        bottomMargin = if (!controlsAtBottom) {
+            Utils.convertDp(this@MPVActivity, 60f)
+        } else {
+            0
+        }
+
+        leftMargin = if (!controlsAtBottom) {
+            Utils.convertDp(
+                this@MPVActivity,
+                if (isLandscape) 60f else 24f
+            )
+        } else {
+            0
+        }
+
+        rightMargin = leftMargin
+    }
+}
 
     private fun onPiPModeChangedImpl(state: Boolean) {
         Log.v(TAG, "onPiPModeChanged($state)")
