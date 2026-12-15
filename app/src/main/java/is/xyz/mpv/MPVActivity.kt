@@ -46,7 +46,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.window.layout.WindowLayoutInfo
-import java.util.function.Consumer
+import androidx.core.util.Consumer
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.media.AudioAttributesCompat
