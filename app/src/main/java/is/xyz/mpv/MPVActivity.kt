@@ -558,14 +558,24 @@ class MPVActivity : AppCompatActivity(), MPVLib.EventObserver, TouchGesturesObse
         }
     }
 
-    override fun onStart() {
+        override fun onStart() {
         super.onStart()
         activityIsStopped = false
+
+        windowInfoTrackerCallbackAdapter.addWindowLayoutInfoListener(
+            this,
+            windowInfoExecutor,
+            windowLayoutInfoListener
+        )
     }
 
     override fun onStop() {
-        super.onStop()
+        windowInfoTrackerCallbackAdapter.removeWindowLayoutInfoListener(
+            windowLayoutInfoListener
+        )
+
         activityIsStopped = true
+        super.onStop()
     }
 
     override fun onResume() {
