@@ -91,7 +91,12 @@ class MPVActivity : AppCompatActivity(), MPVLib.EventObserver, TouchGesturesObse
 
     private lateinit var binding: PlayerBinding
     private lateinit var gestures: TouchGestures
-    private var isFlexMode = false
+        private var isFlexMode = false
+    private var flexFoldingFeature: FoldingFeature? = null
+
+    private var hasCapturedFlexSubtitlePositions = false
+    private var originalSubPosition = 100.0
+    private var originalSecondarySubPosition = 100.0
 
     private val windowInfoExecutor by lazy {
         ContextCompat.getMainExecutor(this)
@@ -101,6 +106,26 @@ class MPVActivity : AppCompatActivity(), MPVLib.EventObserver, TouchGesturesObse
         WindowInfoTrackerCallbackAdapter(
             WindowInfoTracker.getOrCreate(this)
         )
+    }
+
+    private val windowLayoutInfoListener = Consumer<WindowLayoutInfo> { layoutInfo ->
+        val feature = layoutInfo.displayFeatures
+            .filterIsInstance<FoldingFeature>()
+            .firstOrNull {
+                it.state == FoldingFeature.State.HALF_OPENED &&
+                    it.orientation == FoldingFeature.Orientation.HORIZONTAL
+            }
+
+        flexFoldingFeature = feature
+        isFlexMode = feature != null
+
+        Log.d(TAG, "Fold6 Flex Mode: $isFlexMode")
+
+        if (this::binding.isInitialized) {
+            binding.root.post {
+                applyFold6Layout()
+            }
+        }
     }
 
     private val windowLayoutInfoListener = Consumer<WindowLayoutInfo> { layoutInfo ->
