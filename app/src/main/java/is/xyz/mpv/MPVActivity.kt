@@ -322,7 +322,159 @@ class MPVActivity : AppCompatActivity(), MPVLib.EventObserver, TouchGesturesObse
 
         // set up initial UI state
         readSettings()
-        onConfigurationChanged(resources.configuration)
+            override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val wm = windowManager.currentWindowMetrics
+            gestures.setMetrics(
+                wm.bounds.width().toFloat(),
+                wm.bounds.height().toFloat()
+            )
+        } else @Suppress("DEPRECATION") {
+            val dm = DisplayMetrics()
+            windowManager.defaultDisplay.getRealMetrics(dm)
+            gestures.setMetrics(
+                dm.widthPixels.toFloat(),
+                dm.heightPixels.toFloat()
+            )
+        }
+
+        binding.root.post {
+            applyFold6Layout()
+        }
+    }
+    private fun applyFold6Layout() {
+        if (!this::binding.isInitialized)
+            return
+
+        val rootHeight = binding.root.height
+
+        if (rootHeight <= 0) {
+            binding.root.post {
+                applyFold6Layout()
+            }
+            return
+        }
+
+        val isLandscape =
+            resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+        val fold = if (isFlexMode) flexFoldingFeature else null
+
+        if (fold != null) {
+            val rootLocation = IntArray(2)
+            binding.root.getLocationInWindow(rootLocation)
+
+            val playerLocation = IntArray(2)
+            binding.player.getLocationInWindow(playerLocation)
+
+            val hingeTop = fold.bounds.top - rootLocation[1]
+            val hingeBottom = fold.bounds.bottom - rootLocation[1]
+            val playerTop = playerLocation[1] - rootLocation[1]
+
+            // Allow the video to extend 18dp past the hinge.
+            val videoOverlap = Utils.convertDp(this, 18f)
+
+            // Keep the subtitle baseline at least 16dp above the hinge.
+            val subtitleSafety = Utils.convertDp(this, 16f)
+
+            val videoBottom = (hingeBottom + videoOverlap)
+                .coerceIn(0, rootHeight)
+
+            binding.player.updateLayoutParams<MarginLayoutParams> {
+                bottomMargin = (rootHeight - videoBottom).coerceAtLeast(0)
+            }
+
+            // Keep the control panel entirely in the lower display.
+            binding.controls.updateLayoutParams<MarginLayoutParams> {
+                leftMargin = Utils.convertDp(this@MPVActivity, 8f)
+                rightMargin = Utils.convertDp(this@MPVActivity, 8f)
+                bottomMargin = Utils.convertDp(this@MPVActivity, 12f)
+            }
+
+            // Save original subtitle positions only once.
+            if (!hasCapturedFlexSubtitlePositions) {
+                originalSubPosition =
+                    MPVLib.getPropertyDouble("sub-pos") ?: 100.0
+
+                originalSecondarySubPosition =
+                    MPVLib.getPropertyDouble("secondary-sub-pos") ?: 100.0
+
+                hasCapturedFlexSubtitlePositions = true
+            }
+
+            // Calculate the maximum safe subtitle position.
+            val videoHeight = videoBottom - playerTop
+            val safeSubtitleHeight =
+                hingeTop - subtitleSafety - playerTop
+
+            if (videoHeight > 0) {
+                val safePosition = (
+                    safeSubtitleHeight.toDouble() /
+                        videoHeight.toDouble() * 100.0
+                    ).coerceIn(0.0, 100.0)
+
+                MPVLib.setPropertyDouble(
+                    "sub-pos",
+                    minOf(originalSubPosition, safePosition)
+                )
+
+                MPVLib.setPropertyDouble(
+                    "secondary-sub-pos",
+                    minOf(originalSecondarySubPosition, safePosition)
+                )
+            }
+
+            Log.d(
+                TAG,
+                "Flex layout applied: hinge=$hingeTop-$hingeBottom, " +
+                    "videoBottom=$videoBottom"
+            )
+
+        } else {
+            // Restore normal playback layout.
+            binding.player.updateLayoutParams<MarginLayoutParams> {
+                bottomMargin = if (isLandscape) {
+                    0
+                } else {
+                    Utils.convertDp(this@MPVActivity, 140f)
+                }
+            }
+
+            binding.controls.updateLayoutParams<MarginLayoutParams> {
+                bottomMargin = if (!controlsAtBottom) {
+                    Utils.convertDp(this@MPVActivity, 60f)
+                } else {
+                    0
+                }
+
+                leftMargin = if (!controlsAtBottom) {
+                    Utils.convertDp(
+                        this@MPVActivity,
+                        if (isLandscape) 60f else 24f
+                    )
+                } else {
+                    0
+                }
+
+                rightMargin = leftMargin
+            }
+
+            // Restore the user's original subtitle positions.
+            if (hasCapturedFlexSubtitlePositions) {
+                MPVLib.setPropertyDouble(
+                    "sub-pos",
+                    originalSubPosition
+                )
+
+                MPVLib.setPropertyDouble(
+                    "secondary-sub-pos",
+                    originalSecondarySubPosition
+                )
+            }
+        }
+    }
         run {
             // edge-to-edge & immersive mode
             WindowCompat.setDecorFitsSystemWindows(window, false)
