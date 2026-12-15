@@ -558,7 +558,7 @@ class MPVActivity : AppCompatActivity(), MPVLib.EventObserver, TouchGesturesObse
         }
     }
 
-        override fun onStart() {
+    override fun onStart() {
         super.onStart()
         activityIsStopped = false
 
